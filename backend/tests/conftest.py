@@ -9,6 +9,9 @@ import os
 import tempfile
 
 # --- configure environment BEFORE importing the app -------------------------
+if os.path.exists(r"D:\temp") and not os.environ.get("PREVENT_DTEMP"):
+    tempfile.tempdir = r"D:\temp"
+
 _tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _tmp_db.close()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db.name}"

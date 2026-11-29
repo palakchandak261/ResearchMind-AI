@@ -580,6 +580,11 @@ def test_evaluate_background_never_guesses_from_an_unreadable_asset():
 
 def test_ocr_hindi_devanagari_traineddata_fixture(tmp_path):
     """Real fixture test using downloaded hin.traineddata."""
+    ready, reason = ocr._tesseract_ready()
+    if not ready:
+        pytest.skip(f"Tesseract unavailable: {reason}")
+    if "hin" not in ocr._resolve_langs("hin")[1]:
+        pytest.skip("hin.traineddata language pack not installed")
     img_path = str(tmp_path / "hindi_creative.png")
     img = Image.new("RGB", (800, 250), color="white")
     draw = ImageDraw.Draw(img)
@@ -601,6 +606,11 @@ def test_ocr_hindi_devanagari_traineddata_fixture(tmp_path):
 
 def test_ocr_marathi_devanagari_traineddata_fixture(tmp_path):
     """Real fixture test using downloaded mar.traineddata."""
+    ready, reason = ocr._tesseract_ready()
+    if not ready:
+        pytest.skip(f"Tesseract unavailable: {reason}")
+    if "mar" not in ocr._resolve_langs("mar")[1]:
+        pytest.skip("mar.traineddata language pack not installed")
     img_path = str(tmp_path / "marathi_creative.png")
     img = Image.new("RGB", (900, 250), color="white")
     draw = ImageDraw.Draw(img)
@@ -621,6 +631,9 @@ def test_ocr_marathi_devanagari_traineddata_fixture(tmp_path):
 
 def test_rapidocr_fallback_produces_valid_boxes(tmp_path, monkeypatch):
     """RapidOCR ONNX engine fallback produces pixel bounding boxes and confidence."""
+    ready, reason = ocr._rapidocr_ready()
+    if not ready:
+        pytest.skip(f"RapidOCR unavailable: {reason}")
     img_path = str(tmp_path / "rapid_sample.png")
     img = Image.new("RGB", (600, 180), color="white")
     draw = ImageDraw.Draw(img)

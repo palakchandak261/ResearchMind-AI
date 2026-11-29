@@ -2,26 +2,54 @@
 
 Responses are plain dicts with camelCase keys, matching the frontend contract.
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from collections import defaultdict
+import time
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models
 from ..db import get_db
-from ..deps import get_current_user
+from ..deps import bearer_scheme, get_current_user
 from ..schemas import ChangePasswordRequest, LoginRequest, UpdateProfileRequest
-from ..security import create_token, hash_password, verify_password
+from ..security import create_token, hash_password, revoke_token, verify_password
 from ..services import auth
-
 from ..services.audit import record
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# In-memory sliding window rate limiter for failed login attempts
+_FAILED_LOGINS: dict[str, list[float]] = defaultdict(list)
+_MAX_FAILED_ATTEMPTS = 10
+_LOCKOUT_WINDOW_SECONDS = 60.0
+
+
+def _check_rate_limit(key: str) -> None:
+    now = time.time()
+    cutoff = now - _LOCKOUT_WINDOW_SECONDS
+    # Prune expired timestamps
+    _FAILED_LOGINS[key] = [t for t in _FAILED_LOGINS[key] if t > cutoff]
+    if len(_FAILED_LOGINS[key]) >= _MAX_FAILED_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Please wait 60 seconds before retrying.",
+        )
+
+
+def _record_failed_attempt(key: str) -> None:
+    _FAILED_LOGINS[key].append(time.time())
+
 
 @router.post("/login")
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:{body.email.strip().lower()}"
+    _check_rate_limit(rate_key)
+
     user = auth.authenticate(db, body.email, body.password)
     if not user:
+        _record_failed_attempt(rate_key)
         record(
             db,
             action="Security Event",
@@ -39,6 +67,10 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    # Clear rate limit tracker on successful authentication
+    _FAILED_LOGINS.pop(rate_key, None)
+
     record(
         db,
         action="Login",
@@ -57,7 +89,14 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/logout")
-def logout(user: models.User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def logout(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    if creds and creds.credentials:
+        revoke_token(creds.credentials)
+
     record(
         db,
         action="Logout",

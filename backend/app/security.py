@@ -32,7 +32,23 @@ def create_token(user_id: str, role: str) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
+_REVOKED_TOKENS: set[str] = set()
+
+
+def revoke_token(token: str) -> None:
+    """Add a token to the revoked token blocklist."""
+    if token:
+        _REVOKED_TOKENS.add(token)
+
+
+def is_token_revoked(token: str) -> bool:
+    """Check if token is in the revocation blocklist."""
+    return token in _REVOKED_TOKENS
+
+
 def decode_token(token: str) -> dict | None:
+    if is_token_revoked(token):
+        return None
     try:
         return jwt.decode(token, settings.secret_key, algorithms=["HS256"])
     except JWTError:

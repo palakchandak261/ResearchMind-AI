@@ -32,7 +32,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export const SentinelMonitoringView: React.FC = () => {
-  const { sentinelAlerts, selectedAlert, setSelectedAlert, resolveSentinelAlert, searchQuery, showToast } = useApp();
+  const { sentinelAlerts, selectedAlert, setSelectedAlert, resolveSentinelAlert, searchQuery, showToast, analyticsTrends } = useApp();
 
   const [riskFilter, setRiskFilter] = useState<'All' | 'High Risk' | 'Medium Risk' | 'Low Risk'>('All');
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
@@ -118,7 +118,9 @@ export const SentinelMonitoringView: React.FC = () => {
             </div>
             <div className="h-24 flex items-end gap-1">
               {Array.from({ length: 12 }, (_, i) => {
-                const h = 20 + Math.round(Math.random() * 60);
+                const trendPoints = analyticsTrends?.points ?? [];
+                const val = trendPoints[i]?.submissions ?? (sentinelAlerts.length > 0 ? (i % 3 + 1) * 2 : 0);
+                const h = Math.max(6, Math.min(80, val * 15));
                 return <div key={i} className="flex-1 bg-brand-200 hover:bg-brand-400 rounded-t transition-colors cursor-pointer" style={{ height: `${h}px` }} />;
               })}
             </div>

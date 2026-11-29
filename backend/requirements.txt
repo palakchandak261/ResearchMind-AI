@@ -16,6 +16,8 @@ pillow>=10.3
 numpy>=1.26
 pytesseract>=0.3.10
 opencv-python-headless>=4.9
+imagehash>=4.3.0
+pywavelets>=1.5.0
 # A1 palette extraction — deterministic KMeans (falls back to median-cut).
 scikit-learn>=1.4
 # A2 Evidence Intelligence — local multilingual sentence embeddings (ONNX).
